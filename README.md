@@ -9,7 +9,11 @@ Run from this directory with `python3 -m http.server 8000`. Run tests with `node
 ## Gameplay
 Choose Wild encounter or Trainer battle, pick a partner and select Fight. Word audio plays on each turn. Non-wild attacks have base power 30, with 45 on every third consecutive hit. A miss triggers a counterattack with base power 20. Wild hits start at 25 HP. Both sides roll ±15% with type adjustments from src/damage.js. A wild target above 30 HP survives a knockout blow at 1 HP. Throw before the wild Pokémon faints to add it to the collection. Catching without answering a word does not charge the gym. Trainer matches are first to three knockouts. When no other selected partner is available, the active one recovers between points. Team Rocket challenges the player to supply missing letters against Ekans and Koffing. A potion restores 40 HP. Run forfeits the current battle. Gym battles allow up to three team members.
 
-Complete a wild battle, trainer battle, Team Rocket battle or Centre reading session on three distinct local dates to face a gym. A loss leaves the charge intact. Each correct Centre word heals 20 HP for all partners. Parents can fully heal or separately assess reading. Saves and JSON backups contain progress, not recordings. Switching devices requires a manual export and import.
+Finish five activities in any combination to unlock the next gym. Same-day repeats and completed losses count. Running gives no credit. A gym loss keeps it unlocked. Replay Gym uses the defeated leader’s original team and word level. HP and potion use still count, with no extra rewards or progress. Five-word Centre sessions use unlocked school words. Longer sessions use the full list.
+
+Wild targets stay until caught or Run is selected. Missing species take priority until all 151 are caught. Each new trainer brings three distinct opponents absent from the previous match. Open My team between battles to add a catch immediately or swap a full team member. Benched partners keep their HP. Story partners are still available as badges unlock them.
+
+Each correct Centre word heals 20 HP for all partners. Parents can fully heal or separately assess reading. Saves and JSON backups contain progress, not recordings. Switching devices requires a manual export and import.
 
 ## Files
 - config/adventure.json sets gym teams, unlocks, curriculum levels and mastery.

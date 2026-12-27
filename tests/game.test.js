@@ -6,15 +6,14 @@ import config from "../config/adventure.json" with { type: "json" };
 import levels from "../config/words.json" with { type: "json" };
 
 import { prepare, credit, graduate, attack } from "../src/battle.js";
-test("three distinct dates per gym, eight badges and five finals", () => {
+test("five activities per gym, eight badges and five finals", () => {
   const save = prepare(fresh(), config);
   for (let i = 0; i < 8; i++) {
-    for (let j = 0; j < 3; j++) {
-      const d = String(i * 3 + j);
+    for (let j = 0; j < 5; j++) {
+      const d = String(i);
       assert(credit(save, d, config));
-      assert(!credit(save, d, config));
     }
-    assert.equal(save.charge, 3);
+    assert.equal(save.charge, 5);
     graduate(save, config);
     assert.equal(save.charge, 0);
   }
@@ -117,4 +116,43 @@ test("variable damage gives a last catch window", () => {
   assert.equal(s.duel.hp, 1);
   attack(s, true, match);
   assert.equal(s.duel.hp, 0);
+});
+
+import { recruit, trainerTeam, wildTarget, validate } from "../src/battle.js";
+test("trainer teams rotate and wild encounters persist through the last catch", () => {
+  const a = trainerTeam();
+  assert.equal(new Set([...a, ...trainerTeam(a)]).size, 6);
+  const s = prepare(fresh(), config);
+  const next = wildTarget(s, true);
+  assert.notEqual(next, 16);
+  assert.equal(prepare(parse(JSON.stringify(s)), config).wild, next);
+  s.caught = Array.from({ length: 150 }, (_, i) => i + 1);
+  assert.equal(wildTarget(s, true), 151);
+  assert.equal(wildTarget(s, true), 151);
+  s.caught.push(151);
+  assert.notEqual(wildTarget(s, true), 151);
+});
+test("full team swaps preserve HP and legacy gym access", () => {
+  const s = prepare(
+    {
+      ...fresh(),
+      charge: 3,
+      party: [37],
+      badges: 0,
+      final: 0,
+      caught: [2, 3, 4, 5, 6, 7],
+      potions: 3,
+    },
+    config,
+  );
+  assert.equal(s.charge, 5);
+  for (const id of s.caught) recruit(s, id);
+  assert.equal(s.lineup.length, 6);
+  recruit(s, 7, 0);
+  recruit(s, 25, 0);
+  assert.equal(s.party[0], 37);
+  for (let i = 0; i < 8; i++) {
+    graduate(s, config);
+    validate(s, config, levels);
+  }
 });

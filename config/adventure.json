@@ -1,5 +1,5 @@
 {
-  "daysPerGym": 3,
+  "activitiesPerGym": 5,
   "mastery": { "correct": 5, "days": 3, "accuracy": 0.85 },
   "gyms": [
     {

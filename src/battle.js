@@ -2,14 +2,21 @@ import { rollDamage } from "./damage.js";
 import { shuffle } from "./engine.js";
 export function prepare(save, config) {
   if (!save.party) {
-    save.badges = Math.min(8, Math.floor(save.day / config.daysPerGym));
-    save.charge = save.day % config.daysPerGym;
+    save.badges = Math.min(8, Math.floor(save.day / 3));
+    save.charge = save.day % 3;
     save.final = Math.min(5, Math.max(0, save.day - 24));
     save.party = config.unlock[save.badges].map(() => 100);
     save.caught = [];
     save.potions = 3;
     save.session = null;
   }
+  if (!save.lineup) {
+    save.lineup = [...config.unlock[save.badges]];
+    if (save.charge === 3) save.charge = config.activitiesPerGym;
+  }
+  save.reserveHP ??= {};
+  save.wild ??= save.duel?.mode === "wild" ? save.duel.opponents[0] : 16;
+  wildTarget(save);
   save.balls ??= 10;
   save.spelling ??= {};
   const b = save.duel;
@@ -21,12 +28,7 @@ export function prepare(save, config) {
   return save;
 }
 export function credit(save, date, config) {
-  if (
-    save.last === date ||
-    save.charge >= config.daysPerGym ||
-    save.badges >= 8
-  )
-    return false;
+  if (save.charge >= config.activitiesPerGym || save.badges >= 8) return false;
   save.last = date;
   save.day++;
   save.charge++;
@@ -39,8 +41,46 @@ export function graduate(save, config) {
   }
   save.badges++;
   save.charge = 0;
-  while (save.party.length < config.unlock[save.badges].length)
-    save.party.push(100);
+  const previous = config.unlock[save.badges - 1];
+  config.unlock[save.badges].forEach((id, index) => {
+    const old = previous[index];
+    if (old === id || save.lineup.includes(id)) return;
+    const slot = save.lineup.indexOf(old);
+    if (slot >= 0) {
+      if (save.caught.includes(old)) save.reserveHP[old] = save.party[slot];
+      save.lineup[slot] = id;
+      save.party[slot] = save.reserveHP[id] ?? save.party[slot];
+      delete save.reserveHP[id];
+    } else if (!old && save.lineup.length < 6) recruit(save, id);
+  });
+}
+
+const speciesList = Array.from({ length: 151 }, (_, i) => i + 1);
+
+export function wildTarget(save, rotate = false) {
+  const missing = speciesList.filter((id) => !save.caught.includes(id));
+  const pool = missing.length ? missing : speciesList;
+  if (rotate || !pool.includes(save.wild)) {
+    save.wild = shuffle(pool.filter((id) => id !== save.wild))[0] ?? pool[0];
+  }
+  return save.wild;
+}
+
+export function trainerTeam(previous = []) {
+  return shuffle(speciesList.filter((id) => !previous.includes(id))).slice(
+    0,
+    3,
+  );
+}
+
+// Call with a captured or story partner. Switching never restores HP.
+export function recruit(save, id, slot = save.lineup.length) {
+  if (save.lineup.includes(id) || slot >= 6) return;
+  const old = save.lineup[slot];
+  if (old) save.reserveHP[old] = save.party[slot];
+  save.lineup[slot] = id;
+  save.party[slot] = save.reserveHP[id] ?? 100;
+  delete save.reserveHP[id];
 }
 export function question(pool, log, last) {
   const weight = (w) => (log[w] ? log[w].correct / log[w].attempts : 0.45);
@@ -84,20 +124,35 @@ export function validate(save, config, words) {
   if (
     !valid(save.badges, 8) ||
     !valid(save.final, 5) ||
-    !valid(save.charge, config.daysPerGym) ||
+    !valid(save.charge, config.activitiesPerGym) ||
     !valid(save.balls, 999) ||
     !valid(save.potions, 9) ||
     !Array.isArray(save.party) ||
-    save.party.length !== config.unlock[save.badges].length ||
+    !Array.isArray(save.lineup) ||
+    !save.lineup.length ||
+    save.lineup.length > 6 ||
+    save.party.length !== save.lineup.length ||
+    new Set(save.lineup).size !== save.lineup.length ||
+    typeof save.reserveHP !== "object" ||
+    Array.isArray(save.reserveHP) ||
+    (save.trainerIndex !== undefined && !valid(save.trainerIndex, 4)) ||
+    !Object.values(save.reserveHP).every((h) => valid(h, 100)) ||
+    (save.lastTeam &&
+      (!Array.isArray(save.lastTeam) || !save.lastTeam.every(species))) ||
     !save.party.every((h) => valid(h, 100)) ||
     !Array.isArray(save.caught) ||
-    !save.caught.every(species)
+    !save.caught.every(species) ||
+    !save.lineup.every(
+      (id) =>
+        save.caught.includes(id) || config.unlock[save.badges].includes(id),
+    )
   )
     throw Error("Invalid team");
   const b = save.duel;
   if (
     b &&
-    (!["wild", "trainer", "gym", "rocket"].includes(b.mode) ||
+    (!["wild", "trainer", "gym", "rocket", "replay"].includes(b.mode) ||
+      (b.mode === "replay" && !valid(b.replayIndex, save.badges - 1)) ||
       !Array.isArray(b.chosen) ||
       !b.chosen.every(partySlot) ||
       !b.chosen.includes(b.active) ||

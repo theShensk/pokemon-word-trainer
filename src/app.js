@@ -4,6 +4,9 @@ import { playWord, stopVoice } from "./voice.js";
 import { record, status, shuffle } from "./engine.js";
 import {
   prepare,
+  recruit,
+  trainerTeam,
+  wildTarget,
   catchChance,
   spelling,
   trainerPoint,
@@ -20,10 +23,13 @@ const [config, words, dex, feet, types] = await Promise.all(
     (await fetch("./config/" + n + ".json")).json(),
   ),
 );
-let save = prepare(load(), config);
+let save = load();
+const migrating = !save.lineup;
+prepare(save, config);
 const today = () => new Date().toLocaleDateString("sv-SE");
 const levels = () => [[...words[0], ...save.extra], ...words.slice(1)];
-const team = () => config.unlock[save.badges];
+if (migrating) persist(save);
+const team = () => save.lineup;
 const gym = () => config.gyms[save.badges];
 const leader = () => gym()?.leader || config.finals[save.final];
 const escapeText = (w) =>
@@ -50,17 +56,14 @@ function show(html, parent = false, back = home) {
 }
 const typing = (id) => types[dex[id]];
 function home() {
-  const ready = !gym() || save.charge >= config.daysPerGym;
+  const ready = !gym() || save.charge >= config.activitiesPerGym;
   const busy = !!save.duel;
   const destination = gym()?.name || leader() || "Hall of Fame";
-  const wild = save.caught.length
-    ? shuffle(
-        Array.from({ length: 151 }, (_, i) => i + 1).filter(
-          (i) => !save.caught.includes(i),
-        ),
-      )[0] || 16
-    : 16;
-  const trainer = save.badges % 2 ? "bug-catcher" : "youngster";
+  const wild = save.wild;
+  const trainer =
+    ["youngster", "lass", "ace-trainer", "bug-catcher", "hiker"][
+      save.trainerIndex ?? 0
+    ] || "youngster";
   const face = leader()?.toLowerCase().replace(". ", "-");
   const cards = [
     ["wild", "Wild encounter", "Catch a Pokémon", "front/" + wild],
@@ -78,58 +81,119 @@ function home() {
       leader()
         ? ready
           ? "Face " + leader()
-          : save.charge + " / 3 days charged"
+          : save.charge + " / " + config.activitiesPerGym + " activities"
         : "Champion!",
       face ? "trainers/" + face : "characters/oak",
+    ],
+    [
+      "replay",
+      "Replay Gym",
+      save.badges ? "Choose a leader" : "Win your first badge",
+      "badges/" + config.gyms[Math.max(0, save.badges - 1)].badge,
     ],
   ];
   show(
     `<section class="map"><div class="location"><small>${gym() ? "GYM " + (save.badges + 1) + " / 8" : "POKÉMON LEAGUE"}</small><h1>${destination}</h1></div><div class="travellers">${img("characters/ash")}${img("front/25")}</div></section>
  <div class="case"><strong>Badges · ${save.badges}/8</strong><div class="badges">${config.gyms.map((g, i) => `<span class="${i >= save.badges ? "locked" : ""}">${img("badges/" + g.badge, g.badge)}</span>`).join("")}</div></div>
  ${busy ? button("resume", "Resume battle") : ""}
- <div class="activities">${cards.map(([id, name, desc, path]) => button(id, (id === "rocket" ? '<span class="duo">' + img(path) + img("trainers/james") + "</span>" : img(path)) + `<div>${name}<small>${desc}</small></div>`, id !== "centre" && (busy || (id === "gym" && (!ready || !leader()))))).join("")}</div>
+ <div class="activities">${cards.map(([id, name, desc, path]) => button(id, (id === "rocket" ? '<span class="duo">' + img(path) + img("trainers/james") + "</span>" : img(path)) + `<div>${name}<small>${desc}</small></div>`, id !== "centre" && (busy || (id === "replay" && !save.badges) || (id === "gym" && (!ready || !leader()))))).join("")}</div>
  <details class="stock"><summary>${img("items/poke-ball")} Poké Balls ×${save.balls} · How to earn more</summary>
  <p>Finish a Centre session +2 · Win a trainer battle +3 · Beat Team Rocket +5 · Win a gym or League battle +10</p>
  <p>Your last ball always refills for free.</p></details>
  <div class="tools">${button("party", "My team")}${button("dex", "Pokédex  " + save.caught.length + "/151")}</div>
- <p>${busy ? "Resume your battle to fight or run." : save.last === today() ? "Today’s practice counted! Play again anytime." : "Finish any activity to charge the gym once a day."}</p>`,
+ <p>${busy ? "Resume your battle to fight or run." : !gym() ? "Keep practising anytime!" : ready ? "Gym ready!" : "Finish " + config.activitiesPerGym + " activities to unlock the gym. Repeats count!"}</p>`,
     false,
     null,
   );
   on("wild", () => select("wild", [wild]));
-  on("trainer", () =>
-    select("trainer", trainer === "youngster" ? [19, 21, 27] : [10, 13, 15]),
-  );
+  on("trainer", () => select("trainer", trainerTeam(save.lastTeam)));
   on("rocket", () => select("rocket", [23, 109]));
   on("centre", centre);
   on("gym", () => select("gym", gym()?.team || config.finalTeams[save.final]));
   on("resume", () => battle(false));
-  on("party", () => select(null, []));
+  on("party", () => roster());
+  on("replay", () => {
+    const gyms = config.gyms.slice(0, save.badges);
+    show(
+      '<h1>Replay Gym</h1><p>Practice only · No new badges or prizes</p><div class="activities">' +
+        gyms
+          .map((g, i) =>
+            button(
+              "again" + i,
+              img("badges/" + g.badge) +
+                "<div>" +
+                g.leader +
+                "<small>" +
+                g.name +
+                "</small></div>",
+            ),
+          )
+          .join("") +
+        "</div>",
+    );
+    gyms.forEach((g, i) =>
+      on("again" + i, () => select("replay", g.team, [], i)),
+    );
+  });
   on("dex", () => {
     show(
       `<h1>Pokédex</h1><div class="dex">${dex.map((n, i) => (i ? `<div>${save.caught.includes(i) ? img("front/" + i, n) + n : "#" + i + " ?"}</div>` : "")).join("")}</div>`,
     );
   });
 }
-function select(mode, opponents, chosen = []) {
+function roster(incoming) {
+  const bench = [
+    ...new Set([...save.caught, ...config.unlock[save.badges]]),
+  ].filter((id) => !team().includes(id));
+  const card = (id, hp) =>
+    img("front/" + id) +
+    `<div>${dex[id]}<small>${typing(id).join(" / ")} · ${hp} HP</small></div>`;
+  show(
+    `<h1>${incoming ? "Who should " + dex[incoming] + " replace?" : "My team · " + team().length + "/6"}</h1>
+    <div class="activities">${team()
+      .map((id, i) => button("slot" + i, card(id, save.party[i]), !incoming))
+      .join("")}</div>
+    ${incoming ? button("cancel", "Cancel") : save.duel ? "<p>Finish the battle to change your team.</p>" : bench.length ? `<h2>${team().length === 6 ? "Pick a partner to swap in" : "Tap to add"}</h2><div class="activities">${bench.map((id) => button("add" + id, card(id, save.reserveHP[id] ?? 100))).join("")}</div>` : "<p>Catch Pokémon to grow your team!</p>"}
+    ${button("preview", "Preview evolution")}`,
+    false,
+    incoming ? () => roster() : home,
+  );
+  function add(id, slot) {
+    recruit(save, id, slot);
+    persist(save);
+    roster();
+  }
+  on("cancel", () => roster());
+  on("preview", () => evolution(4, 5, () => roster()));
+  if (incoming)
+    team().forEach((_, i) => on("slot" + i, () => add(incoming, i)));
+  else
+    bench.forEach((id) =>
+      on("add" + id, () => (team().length === 6 ? roster(id) : add(id))),
+    );
+}
+
+function select(mode, opponents, chosen = [], replayIndex) {
   const max =
-    mode === "gym" || mode === "trainer" ? Math.min(3, team().length) : 1;
-  show(`<h1>${mode ? "Choose up to " + max : "Ash’s team"}</h1><div class="activities">${team()
+    mode === "gym" || mode === "replay" || mode === "trainer"
+      ? Math.min(3, team().length)
+      : 1;
+  show(`<h1>${"Choose up to " + max}</h1><div class="activities">${team()
     .map((id, i) =>
       button(
         "pick" + i,
         img("front/" + id) +
           `<div>${chosen.includes(i) ? "✓ " : ""}${dex[id]}<small>${typing(id).join(" / ")} · ${save.party[i] || "Fainted"} ${save.party[i] ? "HP" : ""}</small></div>`,
-        !mode || !save.party[i],
+        !save.party[i],
       ),
     )
     .join("")}</div>
  ${save.party.every((h) => !h) ? button("revive", "Emergency recovery") : ""}
- ${mode ? button("begin", "Start battle", !chosen.length) : ""}${!mode ? button("preview", "Preview evolution") : ""}`);
+ ${button("begin", "Start battle", !chosen.length)}`);
   on("revive", () => {
     save.party.fill(40);
     persist(save);
-    select(mode, opponents);
+    select(mode, opponents, [], replayIndex);
   });
   team().forEach((_, i) =>
     on("pick" + i, () =>
@@ -139,14 +203,20 @@ function select(mode, opponents, chosen = []) {
         chosen.includes(i)
           ? chosen.filter((j) => j !== i)
           : [...chosen, i].slice(-max),
+        replayIndex,
       ),
     ),
   );
-  on("preview", () => evolution(4, 5, () => select(null, [])));
+
   on("begin", () => {
+    if (mode === "trainer") {
+      save.lastTeam = [...opponents];
+      save.trainerIndex = ((save.trainerIndex ?? 0) + 1) % 5;
+    }
     save.duel = {
       mode,
-      opponents,
+      replayIndex,
+      opponents: [...opponents],
       chosen,
       active: chosen[0],
       hp: 100,
@@ -162,7 +232,9 @@ function panel(id, hp, side) {
   return `<div class="hud ${side}"><div>${dex[id]} <small class="types">${typing(id).join(" / ")}</small></div><div class="track">HP <i><b style="width:${hp}%;background:${hp <= 30 ? "#e55551" : hp <= 50 ? "#f6bd43" : "#42cd92"}"></b></i></div><small>${hp} / 100</small></div>`;
 }
 function fighter(path, side) {
-  return `<div class="fighter ${side}"><img src="assets/${path}.png" style="transform:translateY(${((64 - feet[path + ".png"]) * 100) / 64}%)"></div>`;
+  const mirror = path.startsWith("back/") && feet[path + ".png"] == null;
+  if (mirror) path = path.replace("back/", "front/");
+  return `<div class="fighter ${side}"><img src="assets/${path}.png" style="transform:${mirror ? "scaleX(-1) " : ""}translateY(${((64 - feet[path + ".png"]) * 100) / 64}%)"></div>`;
 }
 function battle(fighting, message = "") {
   const b = save.duel;
@@ -171,7 +243,9 @@ function battle(fighting, message = "") {
   if (!save.party[b.active]) return swap();
   const wild = b.mode === "wild",
     rocket = b.mode === "rocket";
-  const pool = words.slice(0, gym()?.level || 5).flat();
+  const pool = words
+    .slice(0, config.gyms[b.replayIndex]?.level || gym()?.level || 5)
+    .flat();
   if (fighting && !b.prompt) {
     b.prompt = rocket
       ? spelling(pool, save.spelling, b.last)
@@ -190,7 +264,7 @@ function battle(fighting, message = "") {
         ? `<div class="score">Catch ${dex[foe]} before it faints!</div>`
         : rocket
           ? `<div class="score">Team Rocket · ${dex[foe]}</div>`
-          : "";
+          : `<div class="score">${b.mode === "replay" ? "Replay · " + config.gyms[b.replayIndex].leader : leader()}</div>`;
   const action = wild
     ? button(
         "throw",
@@ -225,6 +299,7 @@ function battle(fighting, message = "") {
   on("menu", () => battle(false));
   on("swap", swap);
   on("run", () => {
+    if (wild) wildTarget(save, true);
     save.duel = null;
     persist(save);
     home();
@@ -342,43 +417,57 @@ function evolution(from, to, back) {
   });
 }
 function finish(won, id, caught = false, pause = 680) {
-  const previous = team();
+  const previous = config.unlock[save.badges];
+  const activeBefore = [...team()];
   const b = save.duel;
   let title = dex[id] + " fainted!",
     path = "front/" + id;
   const bonus = won ? { trainer: 3, gym: 10, rocket: 5 }[b.mode] || 0 : 0;
   save.balls = Math.min(999, save.balls + bonus);
   const retry = b.mode === "wild" && won && !caught;
-  if (won) {
+  const replay = b.mode === "replay";
+  if (!replay && b.mode !== "gym" && (!caught || b.last))
+    credit(save, today(), config);
+  if (replay)
+    title = config.gyms[b.replayIndex].leader + (won ? " defeated!" : " wins!");
+  else if (won) {
     title = "Battle won!";
     if (b.mode === "gym") {
       title = leader() + " defeated!";
       if (gym()) path = "badges/" + gym().badge;
       graduate(save, config);
     } else {
-      if (!caught || b.last) credit(save, today(), config);
       if (retry) title = dex[id] + " fainted!";
       if (caught) {
         title = dex[id] + " caught!";
         if (!save.caught.includes(id)) save.caught.push(id);
+        wildTarget(save, true);
       }
     }
     save.potions = Math.min(9, save.potions + 1);
   }
   save.duel = null;
   persist(save);
-  const slot = previous.findIndex((id, i) => team()[i] !== id);
+  const slot = previous.findIndex(
+    (id, i) =>
+      config.unlock[save.badges][i] !== id &&
+      activeBefore.includes(id) &&
+      !activeBefore.includes(config.unlock[save.badges][i]),
+  );
   if (b.mode === "trainer")
     title = (won ? "You win! " : "Trainer wins! ") + b.you + " – " + b.them;
   const reward = () =>
     show(
-      `<section class="reward">${img(path)}<h1>${title}</h1><p>${won ? "You earned a potion." + (bonus ? " +" + bonus + " Poké Balls" : "") : "Visit the Centre to heal. Your charge is safe."}</p>${retry ? button("retry", "Try " + dex[id] + " again") : ""}${button("home2", "Back to camp")}</section>`,
+      `<section class="reward">${img(path)}<h1>${title}</h1><p>${replay ? "Practice complete!" : won ? "You earned a potion." + (bonus ? " +" + bonus + " Poké Balls" : "") : "Visit the Centre to heal. Your charge is safe."}</p>${retry ? button("retry", "Try " + dex[id] + " again") : ""}${caught ? button("manage", "My team") : ""}${button("home2", "Back to camp")}</section>`,
     ) ||
     on("home2", home) ||
+    on("manage", () => roster()) ||
     on("retry", () => select("wild", [id], [b.active]));
   timer = setTimeout(
     () =>
-      slot < 0 ? reward() : evolution(previous[slot], team()[slot], reward),
+      slot < 0
+        ? reward()
+        : evolution(previous[slot], config.unlock[save.badges][slot], reward),
     caught ? 1800 : pause,
   );
 }
@@ -387,7 +476,14 @@ function centre() {
     `<h1>Read aloud</h1>${[5, 10, levels().flat().length].map((n) => button("read" + n, n + " words")).join("")}`,
   );
   for (const n of [5, 10, levels().flat().length])
-    on("read" + n, () => read(shuffle(levels().flat()).slice(0, n), true));
+    on("read" + n, () =>
+      read(
+        shuffle(
+          n === 5 ? words.slice(0, gym()?.level || 5).flat() : levels().flat(),
+        ).slice(0, n),
+        true,
+      ),
+    );
 }
 function dashboard() {
   const score = (stats) =>
@@ -395,7 +491,7 @@ function dashboard() {
   const all = levels().flat();
   const mastery = (w) => status(save.listen[w], config.mastery);
   show(
-    `<h1>Reading progress</h1><p>${save.day} days completed • ${all.filter((w) => mastery(w) === "Mastered").length} of ${all.length} mastered by ear</p>
+    `<h1>Reading progress</h1><p>${save.day} activities credited • ${all.filter((w) => mastery(w) === "Mastered").length} of ${all.length} mastered by ear</p>
  <article><button id="heal">Heal All to Max</button><button id="read">Check reading aloud</button>
  <button id="export">Export save</button><button id="import">Import save</button><input type="file" hidden id="file" accept=".json">
  <p>Extra words are for reading aloud only.</p><form><input required pattern="[A-Za-z]+" maxlength="24" placeholder="Read-aloud word" aria-label="New word"><button>Add word</button></form></article>
@@ -405,6 +501,7 @@ function dashboard() {
   );
   on("heal", () => {
     save.party.fill(100);
+    save.reserveHP = {};
     persist(save);
     $("heal").textContent = "All healed · 100 HP";
   });
