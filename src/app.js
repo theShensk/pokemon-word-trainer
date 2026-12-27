@@ -52,7 +52,7 @@ let timer;
 function show(html, parent = false, back = home) {
   clearTimeout(timer);
   stopVoice();
-  app.innerHTML = `<header>${back ? button("back", "‹ Back") : ""}${button("home", img("items/poke-ball") + ' Word Trainer <small class="version">v13</small>')}${button("parent", parent ? "Back to game" : "Parents")}</header>${html}`;
+  app.innerHTML = `<header>${back ? button("back", "‹ Back") : ""}${button("home", img("items/poke-ball") + ' Word Trainer <small class="version">v14</small>')}${button("parent", parent ? "Back to game" : "Parents")}</header>${html}`;
   on("home", home);
   on("back", back);
   on("parent", parent ? home : dashboard);
@@ -544,7 +544,7 @@ function centre() {
       const pool =
         selectedWords() ??
         (n === 5 ? words.slice(0, gym()?.level || 5).flat() : all);
-      read(shuffle(pool).slice(0, n), true);
+      read(shuffle(pool).slice(0, n), [...save.party]);
     });
 }
 function dashboard() {
@@ -624,13 +624,49 @@ function dashboard() {
     }
   };
 }
-function read(queue, atCentre = false) {
+function healingSummary(before, balls) {
+  const gained = save.party.some((hp, i) => hp > before[i]);
+  const title = gained
+    ? "Pokémon healed!"
+    : save.party.every((hp) => hp === 100)
+      ? "Everyone’s at full HP!"
+      : "Practice complete!";
+  const cards = team()
+    .map((id, i) => {
+      const hp = save.party[i];
+      const gain = hp - before[i];
+      const note = gain
+        ? "+" + gain + " HP"
+        : hp === 100
+          ? "Full HP"
+          : "No change";
+      return `<div class="patient" style="--delay:${i * 100}ms">
+      ${img("front/" + id)}
+      <div><strong>${dex[id]}</strong>
+        <div class="recovery"><span style="--start:${before[i]}%;width:${hp}%"></span></div>
+        <div class="hp-result"><span>${hp} / 100 HP</span><b>${note}</b></div>
+      </div>
+    </div>`;
+    })
+    .join("");
+  show(`<section class="healing">
+    <div class="joy">${img("characters/nurse-joy")}<h1>${title}</h1></div>
+    <div class="patients">${cards}</div>
+    <p>${img("items/poke-ball")} ${balls ? "+" + balls + (balls === 1 ? " Poké Ball" : " Poké Balls") : "Bag full"} · ${save.balls}/${ballLimit}</p>
+    ${save.duel ? button("resume", "Resume battle") : ""} ${button("camp", "Back to camp")}
+  </section>`);
+  on("camp", home);
+  on("resume", () => battle(false));
+}
+
+function read(queue, startingHP = null) {
+  const atCentre = startingHP !== null;
   if (!queue.length && atCentre) {
     wildTarget(save, true);
-    earnBalls(save, 2);
+    const balls = earnBalls(save, 2);
     credit(save, today(), config);
     persist(save);
-    return home();
+    return healingSummary(startingHP, balls);
   }
   if (!queue.length) return dashboard();
   const word = queue.pop();
@@ -645,7 +681,7 @@ function read(queue, atCentre = false) {
         save.party = save.party.map((h) => Math.min(100, h + 20));
       record(save.reading, word, id === "yes", today());
       persist(save);
-      read(queue, atCentre);
+      read(queue, startingHP);
     });
   on("stop", atCentre ? home : dashboard);
 }

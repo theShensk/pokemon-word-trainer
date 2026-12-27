@@ -109,6 +109,8 @@ test("wild encounter, replay, parent heal, capture, centre", async (t) => {
   click("centre");
   click("read5");
   for (let i = 0; i < 5; i++) click("yes");
+  assert(app.rendered.includes("Everyone’s at full HP!"));
+  click("camp");
   assert.equal(load().charge, 3);
   assert.notEqual(load().wild, beforeReading);
 
@@ -189,7 +191,7 @@ test("wild encounter, replay, parent heal, capture, centre", async (t) => {
   assert(ids.read8 && !ids.read10);
   click("back");
   click("trainer");
-  assert(app.rendered.includes("v13"));
+  assert(app.rendered.includes("v14"));
   click("pick2");
   click("pick0");
   click("pick1");
@@ -214,6 +216,11 @@ test("wild encounter, replay, parent heal, capture, centre", async (t) => {
   click("wild");
   click("pick0");
   click("begin");
+  click("fight");
+  answer(false);
+  click("menu");
+  const injured = load().party[0];
+  assert(injured < 100);
   const count = load().balls;
   for (let i = 0; i < count; i++) click("throw");
   assert.equal(load().balls, 0);
@@ -222,6 +229,10 @@ test("wild encounter, replay, parent heal, capture, centre", async (t) => {
   click("read5");
   for (let i = 0; i < 5; i++) click("yes");
   assert.equal(load().balls, 2);
+  assert(app.rendered.includes("Pokémon healed!"));
+  assert(app.rendered.includes("--start:" + injured + "%;width:100%"));
+  assert.equal(app.rendered.match(/class="patient"/g).length, 3);
+  assert.equal(load().party[0], 100);
   click("resume");
   assert(ids.throw);
 });

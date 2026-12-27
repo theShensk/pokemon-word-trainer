@@ -897,3 +897,54 @@ article {
 }
 .switch-list img { width: 62px; height: 62px; object-fit: contain; }
 .switch-list small { display: block; margin-top: 4px; }
+
+.joy, .healing p {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.joy img { width: 96px; }
+.healing p img { width: 30px; }
+.patients {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 318px), 1fr));
+  max-width: 840px;
+  gap: 12px;
+  margin: 12px auto;
+}
+.patient {
+  display: grid;
+  grid-template-columns: 25% 1fr;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  padding: 10px;
+  background: white;
+  border: 2px solid #84abae;
+  border-radius: 16px;
+  box-shadow: 0 3px #b5d4d3;
+}
+.patient img { width: 100%; background: #daf4e1; border-radius: 12px; }
+.recovery {
+  background: #e2ebee;
+  border: 2px solid #173c50;
+  border-radius: 12px;
+  margin: 7px 0;
+  overflow: hidden;
+}
+.recovery span {
+  display: block;
+  height: 14px;
+  background: #32cd89;
+  animation: recover 1.25s ease-in-out calc(250ms + var(--delay)) backwards;
+}
+.hp-result {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.hp-result b { color: #00674d; }
+@keyframes recover {
+  from { width: var(--start); }
+}
