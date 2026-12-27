@@ -1,12 +1,12 @@
-const cacheName = "word-trainer-v12";
+const cacheName = "word-trainer-v13";
 const files = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./style.css",
+  "./style.css?v=13",
   "./config/adventure.json",
   "./config/words.json",
-  "./src/app.js",
+  "./src/app.js?v=13",
   "./src/engine.js",
   "./src/storage.js",
   "./src/voice.js",

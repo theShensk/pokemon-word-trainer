@@ -26,9 +26,12 @@ input {
   touch-action: manipulation;
   max-width: 100%;
 }
-button:enabled:hover,
+@media (hover: hover) and (pointer: fine) {
+  button:enabled:hover:not([aria-pressed]) { background: #ffdc65; }
+}
 button:focus-visible {
-  background: #ffdc65;
+  outline: 3px solid #175f9c;
+  outline-offset: 3px;
 }
 button:disabled {
   opacity: 0.6;
@@ -867,3 +870,30 @@ article {
   color: #214966;
   font-size: 15px;
 }
+
+.version { font: 600 12px system-ui; color: #476777; margin-left: 4px; }
+.picks button { -webkit-tap-highlight-color: transparent; min-height: 116px; }
+.picks button[aria-pressed="true"] {
+  background: #d2fae7;
+  border-color: #00674d;
+  box-shadow: inset 0 0 0 2px #00674d, 0 4px #00674d;
+}
+.pick-order {
+  display: inline-block;
+  margin-top: 5px;
+  border-radius: 12px;
+  background: #00674d;
+  color: white;
+  padding: 3px 12px;
+  font: 800 16px system-ui;
+}
+.switch-list { display: grid; gap: 10px; max-width: 420px; margin: auto; }
+.switch-list button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  padding: 6px 14px;
+}
+.switch-list img { width: 62px; height: 62px; object-fit: contain; }
+.switch-list small { display: block; margin-top: 4px; }

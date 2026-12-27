@@ -52,7 +52,7 @@ let timer;
 function show(html, parent = false, back = home) {
   clearTimeout(timer);
   stopVoice();
-  app.innerHTML = `<header>${back ? button("back", "‹ Back") : ""}${button("home", img("items/poke-ball") + " Word Trainer")}${button("parent", parent ? "Back to game" : "Parents")}</header>${html}`;
+  app.innerHTML = `<header>${back ? button("back", "‹ Back") : ""}${button("home", img("items/poke-ball") + ' Word Trainer <small class="version">v13</small>')}${button("parent", parent ? "Back to game" : "Parents")}</header>${html}`;
   on("home", home);
   on("back", back);
   on("parent", parent ? home : dashboard);
@@ -222,15 +222,18 @@ function select(mode, opponents, chosen = [], replayIndex) {
     mode === "gym" || mode === "replay" || mode === "trainer"
       ? Math.min(3, team().length)
       : 1;
-  show(`<h1>${"Choose up to " + max}</h1><div class="activities">${team()
-    .map((id, i) =>
-      button(
-        "pick" + i,
-        img("front/" + id) +
-          `<div>${chosen.includes(i) ? "✓ " : ""}${dex[id]}<small>${typing(id).join(" / ")} · ${save.party[i] || "Fainted"} ${save.party[i] ? "HP" : ""}</small></div>`,
-        !save.party[i],
-      ),
-    )
+  const full = max > 1 && chosen.length === max;
+  show(`<h1>Choose up to ${max}</h1>
+  <p>${full ? "Tap a pick to remove it before adding another." : max > 1 ? "Your first pick starts the battle." : "Tap a partner to choose."}</p>
+  <div class="activities picks">${team()
+    .map((id, i) => {
+      const order = chosen.indexOf(i) + 1;
+      const disabled = !save.party[i] || (full && !order);
+      return `<button id="pick${i}" aria-pressed="${order > 0}" ${disabled ? "disabled" : ""}>
+      ${img("front/" + id)}
+      <div>${dex[id]}<small>${typing(id).join(" / ")} · ${save.party[i] ? save.party[i] + " HP" : "Fainted"}</small>
+      ${order ? `<span class="pick-order">✓ ${order}${order === 1 ? " · Lead" : ""}</span>` : ""}</div></button>`;
+    })
     .join("")}</div>
  ${save.party.every((h) => !h) ? button("revive", "Emergency recovery") : ""}
  ${button("begin", "Start battle", !chosen.length)}`);
@@ -246,7 +249,11 @@ function select(mode, opponents, chosen = [], replayIndex) {
         opponents,
         chosen.includes(i)
           ? chosen.filter((j) => j !== i)
-          : [...chosen, i].slice(-max),
+          : max === 1
+            ? [i]
+            : full
+              ? chosen
+              : [...chosen, i],
         replayIndex,
       ),
     ),
@@ -443,7 +450,7 @@ function battle(fighting, message = "") {
 function swap() {
   const b = save.duel;
   show(
-    `<h1>${save.party[b.active] ? "Switch Pokémon" : "Your Pokémon fainted!"}</h1>${b.chosen.map((i) => button("swap" + i, dex[team()[i]] + " · " + save.party[i] + " HP", !save.party[i])).join("")}`,
+    `<h1>${save.party[b.active] ? "Switch Pokémon" : "Your Pokémon fainted!"}</h1><div class="switch-list">${b.chosen.map((i) => button("swap" + i, img("front/" + team()[i]) + `<span>${dex[team()[i]]}${i === b.active && save.party[i] ? " · Active" : ""}<small>${save.party[i] ? save.party[i] + " HP" : "Fainted"}</small></span>`, !save.party[i])).join("")}</div>`,
   );
   if (save.party[b.active]) on("back", () => battle(false));
   b.chosen.forEach((i) =>
