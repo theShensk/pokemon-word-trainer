@@ -17,6 +17,7 @@ test("wild encounter, replay, parent heal, capture, centre", async (t) => {
   const app = {
     set innerHTML(html) {
       if (ids.impact?.textContent) impacts.push(ids.impact.textContent);
+      this.rendered = html;
       ids = {};
       for (const match of html.matchAll(/id="([^"]+)"/g)) ids[match[1]] = {};
     },
@@ -52,6 +53,8 @@ test("wild encounter, replay, parent heal, capture, centre", async (t) => {
   click("back");
   click("party");
   assert(ids.preview);
+  assert.equal(app.rendered.match(/class="mystery"/g).length, 5);
+  assert(!app.rendered.includes("Bulbasaur"));
   click("back");
   click("wild");
   click("pick0");
@@ -162,6 +165,9 @@ test("wild encounter, replay, parent heal, capture, centre", async (t) => {
   }
 
   click("party");
+  assert.equal(app.rendered.match(/class="mystery"/g).length, 4);
+  assert(app.rendered.includes("Bulbasaur"));
+  assert(app.rendered.includes('<span class="team-action">Remove</span>'));
   click("slot0");
   assert.deepEqual(load().lineup, [16, 1]);
   click("add25");

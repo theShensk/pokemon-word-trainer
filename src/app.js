@@ -157,14 +157,17 @@ function roster(incoming) {
       const label = !partners[i] ? "Gym " + badge : active ? "On team" : "Add";
       return button(
         partners[i] && !active ? "add" + id : "original" + i,
-        img("front/" + id) + dex[id] + "<small>" + label + "</small>",
+        (partners[i]
+          ? img("front/" + id) + dex[id]
+          : `<img class="mystery" alt="Mystery partner" src="assets/front/${id}.png">???`) +
+          "<small>" + label + "</small>",
         !partners[i] || active || !!save.duel,
       );
     })
     .join("");
-  const card = (id, hp) =>
+  const card = (id, hp, action = "") =>
     img("front/" + id) +
-    `<div>${dex[id]}<small>${typing(id).join(" / ")} · ${hp} HP</small></div>`;
+    `<div>${dex[id]}<small>${typing(id).join(" / ")} · ${hp} HP</small>${action ? `<span class="team-action">${action}</span>` : ""}</div>`;
   show(
     `<h1>${incoming ? "Who should " + dex[incoming] + " replace?" : "My team · " + team().length + "/6"}</h1>
     ${incoming ? "" : `<h2>Original six</h2><div class="originals">${originals}</div><h2>Active team</h2>`}
@@ -172,12 +175,15 @@ function roster(incoming) {
       .map((id, i) =>
         button(
           "slot" + i,
-          card(id, save.party[i]) +
-            (incoming
+          card(
+            id,
+            save.party[i],
+            incoming
               ? "Swap"
               : team().length > 1 && !save.duel
                 ? "Remove"
-                : ""),
+                : "",
+          ),
           !!save.duel || (!incoming && team().length === 1),
         ),
       )

@@ -852,12 +852,18 @@ article {
 @media (max-width: 650px) {
   .originals { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .originals img { width: 58px; }
-  button[id^="slot"] { flex-wrap: wrap; }
 }
-button[id^="slot"] {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  text-align: center;
-  gap: 4px;
+
+.originals img.mystery {
+  filter: brightness(0);
 }
-button[id^="slot"] img { grid-row: span 2; }
+
+.team-action {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: #e4eff6;
+  color: #214966;
+  font-size: 15px;
+}

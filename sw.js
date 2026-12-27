@@ -1,4 +1,4 @@
-const cacheName = "word-trainer-v9";
+const cacheName = "word-trainer-v10";
 const files = [
   "./",
   "./index.html",
