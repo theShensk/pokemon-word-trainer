@@ -41,7 +41,7 @@ test("wild encounter, replay, parent heal, capture, centre", async (t) => {
   const click = (id) => ids[id].onclick();
   const answer = (correct) => {
     const prompt = load().duel.prompt;
-    assert(spoken.endsWith("/" + prompt.word + ".wav?v=15"));
+    assert(spoken.endsWith("/" + prompt.word + ".wav?v=16"));
     click(
       "answer" +
         prompt.choices.findIndex(
@@ -191,7 +191,7 @@ test("wild encounter, replay, parent heal, capture, centre", async (t) => {
   assert(ids.read8 && !ids.read10);
   click("back");
   click("trainer");
-  assert(app.rendered.includes("v15"));
+  assert(app.rendered.includes("v16"));
   click("pick2");
   click("pick0");
   click("pick1");

@@ -948,3 +948,18 @@ article {
 @keyframes recover {
   from { width: var(--start); }
 }
+
+/* Keep the home banner inside narrow phone viewports. */
+@media (max-width: 650px) {
+  .map {
+    width: 100%;
+    max-width: 100%;
+    aspect-ratio: auto;
+    height: 125px;
+  }
+  .travellers {
+    right: 3%;
+    height: 68%;
+  }
+  .location h1 { font-size: clamp(18px, 5.5vw, 24px); }
+}

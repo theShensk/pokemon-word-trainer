@@ -1,6 +1,6 @@
 import { matchup } from "./damage.js";
 import { animate } from "./evolution.js";
-import { playWord, stopVoice } from "./voice.js?v=15";
+import { playWord, stopVoice } from "./voice.js?v=16";
 import { record, status, shuffle } from "./engine.js";
 import {
   prepare,
@@ -52,7 +52,7 @@ let timer;
 function show(html, parent = false, back = home) {
   clearTimeout(timer);
   stopVoice();
-  app.innerHTML = `<header>${back ? button("back", "‹ Back") : ""}${button("home", img("items/poke-ball") + ' Word Trainer <small class="version">v15</small>')}${button("parent", parent ? "Back to game" : "Parents")}</header>${html}`;
+  app.innerHTML = `<header>${back ? button("back", "‹ Back") : ""}${button("home", img("items/poke-ball") + ' Word Trainer <small class="version">v16</small>')}${button("parent", parent ? "Back to game" : "Parents")}</header>${html}`;
   on("home", home);
   on("back", back);
   on("parent", parent ? home : dashboard);
