@@ -5,6 +5,7 @@ import { record, status, shuffle } from "./engine.js";
 import {
   prepare,
   recruit,
+  benchPartner,
   trainerTeam,
   wildTarget,
   catchChance,
@@ -29,6 +30,7 @@ prepare(save, config);
 const today = () => new Date().toLocaleDateString("sv-SE");
 const levels = () => [[...words[0], ...save.extra], ...words.slice(1)];
 if (migrating) persist(save);
+const selectedWords = () => words[save.wordLevel - 1];
 const team = () => save.lineup;
 const gym = () => config.gyms[save.badges];
 const leader = () => gym()?.leader || config.finals[save.final];
@@ -142,18 +144,45 @@ function home() {
   });
 }
 function roster(incoming) {
-  const bench = [
-    ...new Set([...save.caught, ...config.unlock[save.badges]]),
-  ].filter((id) => !team().includes(id));
+  const partners = config.unlock[save.badges];
+  const bench = save.caught.filter(
+    (id) => !partners.includes(id) && !team().includes(id),
+  );
+  const originals = config.unlock
+    .at(-1)
+    .map((_, i) => {
+      const badge = config.unlock.findIndex((row) => row[i]);
+      const id = partners[i] ?? config.unlock[badge][i];
+      const active = team().includes(id);
+      const label = !partners[i] ? "Gym " + badge : active ? "On team" : "Add";
+      return button(
+        partners[i] && !active ? "add" + id : "original" + i,
+        img("front/" + id) + dex[id] + "<small>" + label + "</small>",
+        !partners[i] || active || !!save.duel,
+      );
+    })
+    .join("");
   const card = (id, hp) =>
     img("front/" + id) +
     `<div>${dex[id]}<small>${typing(id).join(" / ")} · ${hp} HP</small></div>`;
   show(
     `<h1>${incoming ? "Who should " + dex[incoming] + " replace?" : "My team · " + team().length + "/6"}</h1>
+    ${incoming ? "" : `<h2>Original six</h2><div class="originals">${originals}</div><h2>Active team</h2>`}
     <div class="activities">${team()
-      .map((id, i) => button("slot" + i, card(id, save.party[i]), !incoming))
+      .map((id, i) =>
+        button(
+          "slot" + i,
+          card(id, save.party[i]) +
+            (incoming
+              ? "Swap"
+              : team().length > 1 && !save.duel
+                ? "Remove"
+                : ""),
+          !!save.duel || (!incoming && team().length === 1),
+        ),
+      )
       .join("")}</div>
-    ${incoming ? button("cancel", "Cancel") : save.duel ? "<p>Finish the battle to change your team.</p>" : bench.length ? `<h2>${team().length === 6 ? "Pick a partner to swap in" : "Tap to add"}</h2><div class="activities">${bench.map((id) => button("add" + id, card(id, save.reserveHP[id] ?? 100))).join("")}</div>` : "<p>Catch Pokémon to grow your team!</p>"}
+    ${incoming ? button("cancel", "Cancel") : save.duel ? "<p>Finish the battle to change your team.</p>" : bench.length ? `<h2>${team().length === 6 ? "Pokédex · Tap to swap" : "Pokédex · Tap to add"}</h2><div class="activities">${bench.map((id) => button("add" + id, card(id, save.reserveHP[id] ?? 100))).join("")}</div>` : "<p>Catch Pokémon to grow your team!</p>"}
     ${button("preview", "Preview evolution")}`,
     false,
     incoming ? () => roster() : home,
@@ -167,10 +196,19 @@ function roster(incoming) {
   on("preview", () => evolution(4, 5, () => roster()));
   if (incoming)
     team().forEach((_, i) => on("slot" + i, () => add(incoming, i)));
-  else
-    bench.forEach((id) =>
+  else {
+    team().forEach((_, i) =>
+      on("slot" + i, () => {
+        if (save.duel) return;
+        benchPartner(save, i);
+        persist(save);
+        roster();
+      }),
+    );
+    [...partners, ...bench].forEach((id) =>
       on("add" + id, () => (team().length === 6 ? roster(id) : add(id))),
     );
+  }
 }
 
 function select(mode, opponents, chosen = [], replayIndex) {
@@ -243,9 +281,11 @@ function battle(fighting, message = "") {
   if (!save.party[b.active]) return swap();
   const wild = b.mode === "wild",
     rocket = b.mode === "rocket";
-  const pool = words
-    .slice(0, config.gyms[b.replayIndex]?.level || gym()?.level || 5)
-    .flat();
+  const pool =
+    selectedWords() ??
+    words
+      .slice(0, config.gyms[b.replayIndex]?.level || gym()?.level || 5)
+      .flat();
   if (fighting && !b.prompt) {
     b.prompt = rocket
       ? spelling(pool, save.spelling, b.last)
@@ -413,12 +453,12 @@ function evolution(from, to, back) {
   on("done", back);
   on("replay", () => evolution(from, to, back));
   animate($("spark"), from, to, () => {
+    if (!$("caption")) return;
     $("caption").textContent = dex[from] + " evolved into " + dex[to] + "!";
   });
 }
 function finish(won, id, caught = false, pause = 680) {
-  const previous = config.unlock[save.badges];
-  const activeBefore = [...team()];
+  let change;
   const b = save.duel;
   let title = dex[id] + " fainted!",
     path = "front/" + id;
@@ -435,7 +475,7 @@ function finish(won, id, caught = false, pause = 680) {
     if (b.mode === "gym") {
       title = leader() + " defeated!";
       if (gym()) path = "badges/" + gym().badge;
-      graduate(save, config);
+      change = graduate(save, config);
     } else {
       if (retry) title = dex[id] + " fainted!";
       if (caught) {
@@ -448,57 +488,68 @@ function finish(won, id, caught = false, pause = 680) {
   }
   save.duel = null;
   persist(save);
-  const slot = previous.findIndex(
-    (id, i) =>
-      config.unlock[save.badges][i] !== id &&
-      activeBefore.includes(id) &&
-      !activeBefore.includes(config.unlock[save.badges][i]),
-  );
+  let announcement = "";
+  if (change) {
+    const { id, old, out, alreadyActive } = change;
+    const before = old || out;
+    const message = old
+      ? dex[old] + " evolved into " + dex[id] + "!"
+      : alreadyActive
+        ? dex[id] + " is now one of your original six!"
+        : dex[id] + " joined your team!";
+    announcement = `<article class="arrival"><div>${before ? img("front/" + before, dex[before]) + " → " : ""}${img("front/" + id, dex[id])}</div><strong>${message}</strong>${out ? `<p>${dex[out]} moved to the Pokédex. Swap back anytime in My Team.</p>` : ""}</article>`;
+  }
   if (b.mode === "trainer")
     title = (won ? "You win! " : "Trainer wins! ") + b.you + " – " + b.them;
   const reward = () =>
     show(
-      `<section class="reward">${img(path)}<h1>${title}</h1><p>${replay ? "Practice complete!" : won ? "You earned a potion." + (bonus ? " +" + bonus + " Poké Balls" : "") : "Visit the Centre to heal. Your charge is safe."}</p>${retry ? button("retry", "Try " + dex[id] + " again") : ""}${caught ? button("manage", "My team") : ""}${button("home2", "Back to camp")}</section>`,
+      `<section class="reward">${img(path)}<h1>${title}</h1><p>${replay ? "Practice complete!" : won ? "You earned a potion." + (bonus ? " +" + bonus + " Poké Balls" : "") : "Visit the Centre to heal. Your charge is safe."}</p>${retry ? button("retry", "Try " + dex[id] + " again") : ""}${announcement}${button("home2", "Back to camp")}</section>`,
     ) ||
     on("home2", home) ||
-    on("manage", () => roster()) ||
     on("retry", () => select("wild", [id], [b.active]));
   timer = setTimeout(
-    () =>
-      slot < 0
-        ? reward()
-        : evolution(previous[slot], config.unlock[save.badges][slot], reward),
+    () => (change?.old ? evolution(change.old, change.id, reward) : reward()),
     caught ? 1800 : pause,
   );
 }
 function centre() {
-  show(
-    `<h1>Read aloud</h1>${[5, 10, levels().flat().length].map((n) => button("read" + n, n + " words")).join("")}`,
+  const all = selectedWords() ?? levels().flat();
+  const sizes = [...new Set([5, 10, all.length])].filter(
+    (n) => n <= all.length,
   );
-  for (const n of [5, 10, levels().flat().length])
-    on("read" + n, () =>
-      read(
-        shuffle(
-          n === 5 ? words.slice(0, gym()?.level || 5).flat() : levels().flat(),
-        ).slice(0, n),
-        true,
-      ),
-    );
+  show(
+    `<h1>Read aloud${save.wordLevel ? " · Level " + save.wordLevel : ""}</h1>${sizes.map((n) => button("read" + n, n + " words")).join("")}`,
+  );
+  for (const n of sizes)
+    on("read" + n, () => {
+      const pool =
+        selectedWords() ??
+        (n === 5 ? words.slice(0, gym()?.level || 5).flat() : all);
+      read(shuffle(pool).slice(0, n), true);
+    });
 }
 function dashboard() {
   const score = (stats) =>
     stats ? stats.correct + " / " + stats.attempts : "·";
-  const all = levels().flat();
+  const all = selectedWords() ?? levels().flat();
   const mastery = (w) => status(save.listen[w], config.mastery);
   show(
-    `<h1>Reading progress</h1><p>${save.day} activities credited • ${all.filter((w) => mastery(w) === "Mastered").length} of ${all.length} mastered by ear</p>
+    `<h1>Reading progress</h1><label>Practice words <select id="wordLevel"><option value="0">Automatic</option>${words.map((_, i) => `<option value="${i + 1}" ${save.wordLevel === i + 1 ? "selected" : ""}>Level ${i + 1} only</option>`).join("")}</select></label><p>Applies to battles, reading and this report. Automatic follows gym progress in battles and five-word sessions.</p><p>${save.day} activities credited • ${all.filter((w) => mastery(w) === "Mastered").length} of ${all.length} mastered by ear</p>
  <article><button id="heal">Heal All to Max</button><button id="read">Check reading aloud</button>
  <button id="export">Export save</button><button id="import">Import save</button><input type="file" hidden id="file" accept=".json">
- <p>Extra words are for reading aloud only.</p><form><input required pattern="[A-Za-z]+" maxlength="24" placeholder="Read-aloud word" aria-label="New word"><button>Add word</button></form></article>
+ <p>Extra words appear in Automatic reading sessions of 10 or more and parent checks.</p><form><input required pattern="[A-Za-z]+" maxlength="24" placeholder="Read-aloud word" aria-label="New word"><button>Add word</button></form></article>
  <article><table><thead><tr><th>Word</th><th>Listening</th><th>Reading</th><th>Spelling</th><th>By ear</th></tr></thead><tbody>
  ${all.map((w) => `<tr><td>${words.flat().includes(w) ? `<button class="sample" data-word="${escapeText(w)}">▶ ${escapeText(w)}</button>` : escapeText(w)}</td><td>${score(save.listen[w])}</td><td>${score(save.reading[w])}</td><td>${score(save.spelling[w])}</td><td>${mastery(w)}</td></tr>`).join("")}</tbody></table></article>`,
     true,
   );
+  $("wordLevel").onchange = (e) => {
+    save.wordLevel = Number(e.target.value);
+    if (save.duel) {
+      save.duel.prompt = null;
+    }
+    persist(save);
+    dashboard();
+  };
   on("heal", () => {
     save.party.fill(100);
     save.reserveHP = {};
@@ -515,7 +566,9 @@ function dashboard() {
     e.preventDefault();
     const word = e.target.elements[0].value;
     if (
-      all.some((w) => w.toLowerCase() === word.toLowerCase()) ||
+      levels()
+        .flat()
+        .some((w) => w.toLowerCase() === word.toLowerCase()) ||
       word in Object.prototype
     )
       return alert("Choose a different word");

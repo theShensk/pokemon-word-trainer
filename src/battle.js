@@ -42,17 +42,38 @@ export function graduate(save, config) {
   save.badges++;
   save.charge = 0;
   const previous = config.unlock[save.badges - 1];
-  config.unlock[save.badges].forEach((id, index) => {
-    const old = previous[index];
-    if (old === id || save.lineup.includes(id)) return;
+  const partners = config.unlock[save.badges];
+  const index = partners.findIndex((id, i) => id !== previous[i]);
+  if (index < 0) return;
+  const id = partners[index],
+    old = previous[index];
+  const change = { id, old };
+  if (old) {
     const slot = save.lineup.indexOf(old);
-    if (slot >= 0) {
-      if (save.caught.includes(old)) save.reserveHP[old] = save.party[slot];
-      save.lineup[slot] = id;
-      save.party[slot] = save.reserveHP[id] ?? save.party[slot];
-      delete save.reserveHP[id];
-    } else if (!old && save.lineup.length < 6) recruit(save, id);
-  });
+    const hp = slot < 0 ? (save.reserveHP[old] ?? 100) : save.party[slot];
+    if (!save.lineup.includes(id)) {
+      save.reserveHP[id] ??= hp;
+      if (slot >= 0) recruit(save, id, slot);
+    } else if (slot >= 0 && !save.caught.includes(old))
+      benchPartner(save, slot);
+    if (!save.caught.includes(old)) delete save.reserveHP[old];
+  } else if (!save.lineup.includes(id)) {
+    // Prefer the last catch so the lead partner stays in place.
+    const slot =
+      save.lineup.length < 6
+        ? save.lineup.length
+        : save.lineup.findLastIndex((member) => !partners.includes(member));
+    change.out = save.lineup[slot];
+    recruit(save, id, slot);
+  } else change.alreadyActive = true;
+  return change;
+}
+
+export function benchPartner(save, slot) {
+  if (save.lineup.length <= 1 || !save.lineup[slot]) return;
+  const [id] = save.lineup.splice(slot, 1);
+  const [hp] = save.party.splice(slot, 1);
+  save.reserveHP[id] = hp;
 }
 
 const speciesList = Array.from({ length: 151 }, (_, i) => i + 1);
@@ -123,6 +144,7 @@ export function validate(save, config, words) {
   const partySlot = (i) => valid(i, save.party.length - 1);
   if (
     !valid(save.badges, 8) ||
+    !valid(save.wordLevel ?? 0, words.length) ||
     !valid(save.final, 5) ||
     !valid(save.charge, config.activitiesPerGym) ||
     !valid(save.balls, 999) ||

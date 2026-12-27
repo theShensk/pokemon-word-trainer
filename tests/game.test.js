@@ -156,3 +156,63 @@ test("full team swaps preserve HP and legacy gym access", () => {
     validate(s, config, levels);
   }
 });
+
+import { benchPartner } from "../src/battle.js";
+test("original lesson and pre-lineup exports migrate and round trip", () => {
+  const original = {
+    version: 1,
+    day: 7,
+    listen: {},
+    reading: {},
+    extra: ["dean"],
+    last: "",
+    session: null,
+  };
+  record(original.listen, "at", true, "2026-12-01");
+  const restore = (s) =>
+    validate(prepare(parse(JSON.stringify(s)), config), config, levels);
+  const migrated = restore(original);
+  assert.deepEqual(migrated.lineup, [25, 1, 4]);
+  assert.equal(migrated.listen.at.correct, 1);
+  assert.equal(migrated.charge, 1);
+  const prior = restore({
+    ...original,
+    party: [12, 0],
+    caught: [16],
+    badges: 1,
+    charge: 3,
+    final: 0,
+    potions: 1,
+  });
+  assert.equal(prior.charge, 5);
+  assert.deepEqual(prior.party, [12, 0]);
+  prior.wordLevel = 2;
+  recruit(prior, 16);
+  benchPartner(prior, 0);
+  assert.deepEqual(restore(prior), prior);
+});
+test("gym partners take the last catch slot, preserve HP and evolve on the bench", () => {
+  const s = prepare(fresh(), config);
+  s.caught = [10, 11, 12, 13, 14];
+  for (const id of s.caught) recruit(s, id);
+  s.party[5] = 27;
+  const change = graduate(s, config);
+  assert.equal(change.out, 14);
+  assert.equal(change.id, 1);
+  assert.equal(s.reserveHP[14], 27);
+  assert.deepEqual(s.lineup, [25, 10, 11, 12, 13, 1]);
+  graduate(s, config);
+  const slot = s.lineup.indexOf(4);
+  s.party[slot] = 41;
+  benchPartner(s, slot);
+  graduate(s, config);
+  graduate(s, config);
+  const evolution = graduate(s, config);
+  assert.equal(evolution.old, 4);
+  assert.equal(evolution.id, 5);
+  assert.equal(s.reserveHP[5], 41);
+  assert(!s.lineup.includes(5));
+  recruit(s, 5, 1);
+  assert.equal(s.party[1], 41);
+  validate(s, config, levels);
+});

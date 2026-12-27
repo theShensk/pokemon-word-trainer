@@ -23,3 +23,9 @@ Each correct Centre word heals 20 HP for all partners. Parents can fully heal or
 - sw.js caches assets. Update the cache name for new releases.
 
 Earlier lesson saves keep scores and completed-day credit. Old in-progress lessons cannot resume as battles.
+
+### Teams and practice levels
+
+My Team shows the original six first. Tap Remove to bench an active partner while keeping at least one. Tap an earned partner or a catch to add it, then choose a replacement if full. New gym partners take an open slot or replace the last active non-story catch. Evolutions keep benched partners on the bench.
+
+Parents → Practice words sets a single school level for battles, the Centre, parent checks and the progress report. Automatic restores the usual pools. Version 1 exports from the lesson and fixed-party versions import automatically. Keep an earlier export if you plan to downgrade.

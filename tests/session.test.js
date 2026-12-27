@@ -92,6 +92,7 @@ test("wild encounter, replay, parent heal, capture, centre", async (t) => {
   rng.mock.mockImplementation(() => 0);
   click("throw");
   rng.mock.restore();
+  assert(!ids.manage);
   assert.deepEqual(load().caught, [16]);
   assert.equal(load().charge, 2);
   click("home2");
@@ -159,4 +160,22 @@ test("wild encounter, replay, parent heal, capture, centre", async (t) => {
     assert.equal(load().charge, 0);
     click("home2");
   }
+
+  click("party");
+  click("slot0");
+  assert.deepEqual(load().lineup, [16, 1]);
+  click("add25");
+  assert.deepEqual(load().lineup, [16, 1, 25]);
+  click("parent");
+  ids.wordLevel.onchange({ target: { value: "2" } });
+  click("parent");
+  click("centre");
+  assert(ids.read8 && !ids.read10);
+  click("back");
+  click("trainer");
+  click("pick0");
+  click("begin");
+  click("fight");
+  const levels = JSON.parse(await readFile("./config/words.json", "utf8"));
+  assert(load().duel.prompt.choices.every((w) => levels[1].includes(w)));
 });
