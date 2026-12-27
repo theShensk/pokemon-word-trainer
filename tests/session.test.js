@@ -1,0 +1,134 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { load } from "../src/storage.js";
+test("wild encounter, replay, parent heal, capture, centre", async (t) => {
+  const data = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => data.get(k),
+    setItem: (k, v) => data.set(k, v),
+  };
+  globalThis.fetch = async (path) => ({
+    json: async () => JSON.parse(await readFile(path, "utf8")),
+  });
+  let ids = {},
+    spoken;
+  const impacts = [];
+  const app = {
+    set innerHTML(html) {
+      if (ids.impact?.textContent) impacts.push(ids.impact.textContent);
+      ids = {};
+      for (const match of html.matchAll(/id="([^"]+)"/g)) ids[match[1]] = {};
+    },
+    querySelectorAll: () => [],
+    querySelector: () => ({ style: {}, classList: { add() {} } }),
+  };
+  globalThis.document = {
+    querySelector: () => app,
+    getElementById: (k) => ids[k],
+  };
+  globalThis.window = globalThis;
+  globalThis.scrollTo = () => {};
+  globalThis.Audio = class {
+    pause() {}
+    async play() {
+      spoken = this.src;
+    }
+  };
+  t.mock.method(globalThis, "setTimeout", (f) => f());
+  await import("../src/app.js");
+  const click = (id) => ids[id].onclick();
+  const answer = (correct) => {
+    const prompt = load().duel.prompt;
+    assert(spoken.endsWith("/" + prompt.word + ".wav"));
+    click(
+      "answer" +
+        prompt.choices.findIndex(
+          (w) => (w === (prompt.answer ?? prompt.word)) === correct,
+        ),
+    );
+  };
+  click("dex");
+  click("back");
+  click("party");
+  assert(ids.preview);
+  click("back");
+  click("wild");
+  click("pick0");
+  click("begin");
+  click("fight");
+  click("hear");
+  const roll = t.mock.method(Math, "random", () => 0.5);
+  answer(false);
+  assert.equal(load().party[0], 84);
+  const before = load();
+  click("parent");
+  click("heal");
+  assert.equal(load().party[0], 100);
+  assert.deepEqual(before.listen, load().listen);
+  assert.equal(load().charge, 0);
+  click("parent");
+  click("resume");
+  click("fight");
+  for (let i = 0; i < 3; i++) answer(true);
+  assert.equal(load().duel.hp, 1);
+  assert(impacts.includes("It’s super effective!"));
+  answer(true);
+  assert.deepEqual(load().caught, []);
+  click("retry");
+  click("begin");
+  assert.deepEqual(load().duel.opponents, [16]);
+  assert.equal(load().duel.hp, 100);
+  roll.mock.restore();
+  const rng = t.mock.method(Math, "random", () => 0.99);
+  click("throw");
+  assert.equal(load().balls, 9);
+  click("fight");
+  const pending = load().duel.prompt;
+  click("menu");
+  click("fight");
+  assert.deepEqual(load().duel.prompt, pending);
+  answer(true);
+  rng.mock.mockImplementation(() => 0);
+  click("throw");
+  rng.mock.restore();
+  assert.deepEqual(load().caught, [16]);
+  assert.equal(load().charge, 1);
+  click("home2");
+  click("centre");
+  click("read5");
+  for (let i = 0; i < 5; i++) click("yes");
+  assert.equal(load().charge, 1);
+
+  t.mock.method(Math, "random", () => 0.5);
+  click("trainer");
+  click("pick0");
+  click("begin");
+  assert.equal(load().duel.opponents.length, 3);
+  assert(!ids.throw);
+  click("fight");
+  for (let i = 0; i < 5; i++) answer(false);
+  assert.equal(load().duel.them, 1);
+  for (let i = 0; i < 3; i++) {
+    click("fight");
+    for (let j = 0; j < 8 && load().duel?.you === i; j++) answer(true);
+  }
+  assert.equal(load().duel, null);
+  click("home2");
+  click("rocket");
+  click("pick0");
+  click("begin");
+  assert.deepEqual(load().duel.opponents, [23, 109]);
+  for (let i = 0; i < 2; i++) {
+    click("fight");
+    for (let j = 0; j < 3; j++) {
+      const q = load().duel.prompt;
+      assert.equal(q.mask.replace("_", q.answer), q.word);
+      answer(true);
+    }
+  }
+  assert.equal(
+    Object.values(load().spelling).reduce((sum, v) => sum + v.correct, 0),
+    6,
+  );
+});

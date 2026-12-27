@@ -1,1 +1,21 @@
-# pokemon-word-trainer
+# Word Trainer
+A family reading game with 40 recorded sight words and 194 supplied sprites. The included voice and artwork are served as static files. Pokémon artwork belongs to its respective rights holders. This fan project is unaffiliated with the rights holders.
+
+## GitHub Pages
+Publish from the main branch at the repository root. No build step is needed. Use the same browser and site address for persistent progress. Export a save from the old address and import it in Parents on the new site.
+
+Run from this directory with `python3 -m http.server 8000`. Run tests with `node --test` on Node 22.13 or newer.
+
+## Gameplay
+Choose Wild encounter or Trainer battle, pick a partner and select Fight. Word audio plays on each turn. Non-wild attacks have base power 30, with 45 on every third consecutive hit. A miss triggers a counterattack with base power 20. Wild hits start at 25 HP. Both sides roll ±15% with type adjustments from src/damage.js. A wild target above 30 HP survives a knockout blow at 1 HP. Throw before the wild Pokémon faints to add it to the collection. Catching without answering a word does not charge the gym. Trainer matches are first to three knockouts. When no other selected partner is available, the active one recovers between points. Team Rocket challenges the player to supply missing letters against Ekans and Koffing. A potion restores 40 HP. Run forfeits the current battle. Gym battles allow up to three team members.
+
+Complete a wild battle, trainer battle, Team Rocket battle or Centre reading session on three distinct local dates to face a gym. A loss leaves the charge intact. Each correct Centre word heals 20 HP for all partners. Parents can fully heal or separately assess reading. Saves and JSON backups contain progress, not recordings. Switching devices requires a manual export and import.
+
+## Files
+- config/adventure.json sets gym teams, unlocks, curriculum levels and mastery.
+- config/words.json maps exact spellings to assets/voice WAV filenames.
+- config/dex.json uses National numbers. config/feet.json records the bottom opaque pixel boundary of each 64px sprite for alignment.
+- src/app.js handles screens. src/battle.js manages combat and progression. src/engine.js scores words. src/storage.js manages local saves.
+- sw.js caches assets. Update the cache name for new releases.
+
+Earlier lesson saves keep scores and completed-day credit. Old in-progress lessons cannot resume as battles.

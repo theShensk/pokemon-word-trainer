@@ -1,0 +1,81 @@
+{
+  "daysPerGym": 3,
+  "mastery": { "correct": 5, "days": 3, "accuracy": 0.85 },
+  "gyms": [
+    {
+      "name": "Pewter City",
+      "leader": "Brock",
+      "badge": "boulder",
+      "team": [74, 95],
+      "level": 1
+    },
+    {
+      "name": "Cerulean City",
+      "leader": "Misty",
+      "badge": "cascade",
+      "team": [120, 121],
+      "level": 2
+    },
+    {
+      "name": "Vermilion City",
+      "leader": "Lt. Surge",
+      "badge": "thunder",
+      "team": [100, 26],
+      "level": 3
+    },
+    {
+      "name": "Celadon City",
+      "leader": "Erika",
+      "badge": "rainbow",
+      "team": [71, 114, 45],
+      "level": 4
+    },
+    {
+      "name": "Fuchsia City",
+      "leader": "Koga",
+      "badge": "soul",
+      "team": [109, 89, 110],
+      "level": 5
+    },
+    {
+      "name": "Saffron City",
+      "leader": "Sabrina",
+      "badge": "marsh",
+      "team": [64, 122, 65],
+      "level": 5
+    },
+    {
+      "name": "Cinnabar Island",
+      "leader": "Blaine",
+      "badge": "volcano",
+      "team": [77, 78, 59],
+      "level": 5
+    },
+    {
+      "name": "Viridian City",
+      "leader": "Giovanni",
+      "badge": "earth",
+      "team": [51, 31, 112],
+      "level": 5
+    }
+  ],
+  "finals": ["Lorelei", "Bruno", "Agatha", "Lance", "Gary"],
+  "finalTeams": [
+    [87, 91, 131],
+    [95, 106, 68],
+    [94, 42, 93],
+    [130, 142, 149],
+    [18, 59, 9]
+  ],
+  "unlock": [
+    [25],
+    [25, 1],
+    [25, 1, 4],
+    [25, 1, 4, 7],
+    [25, 1, 4, 7, 17],
+    [25, 1, 5, 7, 17],
+    [25, 1, 5, 7, 17, 143],
+    [25, 1, 6, 7, 17, 143],
+    [25, 1, 6, 7, 18, 143]
+  ]
+}

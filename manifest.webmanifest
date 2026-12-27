@@ -1,0 +1,11 @@
+{
+  "name": "Word Trainer",
+  "short_name": "Trainer",
+  "display": "standalone",
+  "start_url": "./",
+  "theme_color": "#ffcf49",
+  "background_color": "#faf5df",
+  "icons": [
+    { "src": "assets/icon.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
