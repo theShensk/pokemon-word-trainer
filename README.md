@@ -11,7 +11,7 @@ Choose Wild encounter or Trainer battle, pick a partner and select Fight. Word a
 
 Finish five activities in any combination to unlock the next gym. Same-day repeats and completed losses count. Running gives no credit. A gym loss keeps it unlocked. Replay Gym uses the defeated leader’s original team and word level. HP and potion use still count, with no extra rewards or progress. Five-word Centre sessions use unlocked school words. Longer sessions use the full list.
 
-Wild targets stay until caught or Run is selected. Missing species take priority until all 151 are caught. Each new trainer brings three distinct opponents absent from the previous match. Open My team between battles to add a catch immediately or swap a full team member. Benched partners keep their HP. Story partners are still available as badges unlock them.
+Wild targets rotate after each completed battle, Centre session or wild escape. Browsing keeps the current target. Retry still offers the same fainted opponent. Missing species take priority until all 151 are caught. Each new trainer brings three distinct opponents absent from the previous match. Open My team between battles to add a catch immediately or swap a full team member. Benched partners keep their HP. Story partners are still available as badges unlock them.
 
 Each correct Centre word heals 20 HP for all partners. Parents can fully heal or separately assess reading. Saves and JSON backups contain progress, not recordings. Switching devices requires a manual export and import.
 

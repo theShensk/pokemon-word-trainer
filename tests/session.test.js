@@ -78,6 +78,7 @@ test("wild encounter, replay, parent heal, capture, centre", async (t) => {
   assert(impacts.includes("It’s super effective!"));
   answer(true);
   assert.deepEqual(load().caught, []);
+  assert.notEqual(load().wild, 16);
   click("retry");
   click("begin");
   assert.deepEqual(load().duel.opponents, [16]);
@@ -99,10 +100,17 @@ test("wild encounter, replay, parent heal, capture, centre", async (t) => {
   assert.deepEqual(load().caught, [16]);
   assert.equal(load().charge, 2);
   click("home2");
+  const beforeReading = load().wild;
+  click("party");
+  click("back");
+  click("dex");
+  click("back");
+  assert.equal(load().wild, beforeReading);
   click("centre");
   click("read5");
   for (let i = 0; i < 5; i++) click("yes");
   assert.equal(load().charge, 3);
+  assert.notEqual(load().wild, beforeReading);
 
   t.mock.method(Math, "random", () => 0.5);
   click("trainer");
@@ -149,6 +157,7 @@ test("wild encounter, replay, parent heal, capture, centre", async (t) => {
   click("run");
   assert.notEqual(load().wild, target);
   for (const mode of ["gym", "replay"]) {
+    const beforeGym = load().wild;
     click(mode);
     if (mode === "replay") click("again0");
     click("pick0");
@@ -159,6 +168,7 @@ test("wild encounter, replay, parent heal, capture, centre", async (t) => {
       for (let j = 0; j < 10 && load().duel?.opponents.length === i; j++)
         answer(true);
     }
+    assert.notEqual(load().wild, beforeGym);
     assert.equal(load().badges, 1);
     assert.equal(load().charge, 0);
     click("home2");

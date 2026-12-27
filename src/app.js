@@ -253,6 +253,7 @@ function select(mode, opponents, chosen = [], replayIndex) {
   );
 
   on("begin", () => {
+    if (mode === "wild") save.wild = opponents[0];
     if (mode === "trainer") {
       save.lastTeam = [...opponents];
       save.trainerIndex = ((save.trainerIndex ?? 0) + 1) % 5;
@@ -487,11 +488,11 @@ function finish(won, id, caught = false, pause = 680) {
       if (caught) {
         title = dex[id] + " caught!";
         if (!save.caught.includes(id)) save.caught.push(id);
-        wildTarget(save, true);
       }
     }
     save.potions = Math.min(9, save.potions + 1);
   }
+  wildTarget(save, true);
   save.duel = null;
   persist(save);
   let announcement = "";
@@ -613,6 +614,7 @@ function dashboard() {
 }
 function read(queue, atCentre = false) {
   if (!queue.length && atCentre) {
+    wildTarget(save, true);
     save.balls = Math.min(999, save.balls + 2);
     credit(save, today(), config);
     persist(save);
