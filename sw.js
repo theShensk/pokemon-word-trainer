@@ -1,15 +1,15 @@
-const cacheName = "word-trainer-v14";
+const cacheName = "word-trainer-v15";
 const files = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./style.css?v=14",
+  "./style.css?v=15",
   "./config/adventure.json",
   "./config/words.json",
-  "./src/app.js?v=14",
+  "./src/app.js?v=15",
   "./src/engine.js",
   "./src/storage.js",
-  "./src/voice.js",
+  "./src/voice.js?v=15",
   "./assets/icon.png",
   "./assets/valley.svg",
   "./src/battle.js",
@@ -32,7 +32,7 @@ self.oninstall = (event) =>
         await cache.addAll(images.slice(i, i + 20));
       const words = await (await cache.match("./config/words.json")).json();
       await cache.addAll(
-        words.flat().map((word) => "./assets/voice/" + word + ".wav"),
+        words.flat().map((word) => "./assets/voice/" + word + ".wav?v=15"),
       );
     })(),
   );
