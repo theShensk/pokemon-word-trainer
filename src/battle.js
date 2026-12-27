@@ -1,5 +1,13 @@
 import { rollDamage } from "./damage.js";
 import { shuffle } from "./engine.js";
+export const ballLimit = 100;
+
+export function earnBalls(save, amount) {
+  const earned = Math.min(amount, ballLimit - save.balls);
+  save.balls += earned;
+  return earned;
+}
+
 export function prepare(save, config) {
   if (!save.party) {
     save.badges = Math.min(8, Math.floor(save.day / 3));
@@ -18,6 +26,8 @@ export function prepare(save, config) {
   save.wild ??= save.duel?.mode === "wild" ? save.duel.opponents[0] : 16;
   wildTarget(save);
   save.balls ??= 10;
+  if (Number.isInteger(save.balls) && save.balls <= 999)
+    save.balls = Math.min(save.balls, ballLimit);
   save.spelling ??= {};
   const b = save.duel;
   if (b?.mode === "trainer" && b.you === undefined) {
@@ -147,7 +157,7 @@ export function validate(save, config, words) {
     !valid(save.wordLevel ?? 0, words.length) ||
     !valid(save.final, 5) ||
     !valid(save.charge, config.activitiesPerGym) ||
-    !valid(save.balls, 999) ||
+    !valid(save.balls, ballLimit) ||
     !valid(save.potions, 9) ||
     !Array.isArray(save.party) ||
     !Array.isArray(save.lineup) ||

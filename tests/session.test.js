@@ -194,4 +194,20 @@ test("wild encounter, replay, parent heal, capture, centre", async (t) => {
   click("fight");
   const levels = JSON.parse(await readFile("./config/words.json", "utf8"));
   assert(load().duel.prompt.choices.every((w) => levels[1].includes(w)));
+
+  click("menu");
+  click("run");
+  click("wild");
+  click("pick0");
+  click("begin");
+  const count = load().balls;
+  for (let i = 0; i < count; i++) click("throw");
+  assert.equal(load().balls, 0);
+  assert(!ids.throw);
+  click("refill");
+  click("read5");
+  for (let i = 0; i < 5; i++) click("yes");
+  assert.equal(load().balls, 2);
+  click("resume");
+  assert(ids.throw);
 });

@@ -216,3 +216,15 @@ test("gym partners take the last catch slot, preserve HP and evolve on the bench
   assert.equal(s.party[1], 41);
   validate(s, config, levels);
 });
+
+test("Poké Balls cap at 100 and empty bags survive import", async () => {
+  const { earnBalls } = await import("../src/battle.js");
+  const s = prepare({ ...fresh(), balls: 999 }, config);
+  assert.equal(validate(s, config, levels).balls, 100);
+  s.balls = 99;
+  assert.equal(earnBalls(s, 10), 1);
+  assert.equal(earnBalls(s, 2), 0);
+  assert.equal(s.balls, 100);
+  s.balls = 0;
+  assert.equal(prepare(parse(JSON.stringify(s)), config).balls, 0);
+});

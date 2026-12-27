@@ -4,6 +4,8 @@ import { playWord, stopVoice } from "./voice.js";
 import { record, status, shuffle } from "./engine.js";
 import {
   prepare,
+  ballLimit,
+  earnBalls,
   recruit,
   benchPartner,
   trainerTeam,
@@ -25,7 +27,7 @@ const [config, words, dex, feet, types] = await Promise.all(
   ),
 );
 let save = load();
-const migrating = !save.lineup;
+const migrating = !save.lineup || save.balls > ballLimit;
 prepare(save, config);
 const today = () => new Date().toLocaleDateString("sv-SE");
 const levels = () => [[...words[0], ...save.extra], ...words.slice(1)];
@@ -99,7 +101,7 @@ function home() {
  <div class="case"><strong>Badges · ${save.badges}/8</strong><div class="badges">${config.gyms.map((g, i) => `<span class="${i >= save.badges ? "locked" : ""}">${img("badges/" + g.badge, g.badge)}</span>`).join("")}</div></div>
  ${busy ? button("resume", "Resume battle") : ""}
  <div class="activities">${cards.map(([id, name, desc, path]) => button(id, (id === "rocket" ? '<span class="duo">' + img(path) + img("trainers/james") + "</span>" : img(path)) + `<div>${name}<small>${desc}</small></div>`, id !== "centre" && (busy || (id === "replay" && !save.badges) || (id === "gym" && (!ready || !leader()))))).join("")}</div>
- <details class="stock"><summary>${img("items/poke-ball")} Poké Balls ×${save.balls} · How to earn more</summary>
+ <details class="stock"><summary>${img("items/poke-ball")} Poké Balls ${save.balls}/${ballLimit} · How to earn more</summary>
  <p>Finish a Centre session +2 · Win a trainer battle +3 · Beat Team Rocket +5 · Win a gym or League battle +10</p>
  <p>Your last ball always refills for free.</p></details>
  <div class="tools">${button("party", "My team")}${button("dex", "Pokédex  " + save.caught.length + "/151")}</div>
@@ -160,7 +162,9 @@ function roster(incoming) {
         (partners[i]
           ? img("front/" + id) + dex[id]
           : `<img class="mystery" alt="Mystery partner" src="assets/front/${id}.png">???`) +
-          "<small>" + label + "</small>",
+          "<small>" +
+          label +
+          "</small>",
         !partners[i] || active || !!save.duel,
       );
     })
@@ -178,11 +182,7 @@ function roster(incoming) {
           card(
             id,
             save.party[i],
-            incoming
-              ? "Swap"
-              : team().length > 1 && !save.duel
-                ? "Remove"
-                : "",
+            incoming ? "Swap" : team().length > 1 && !save.duel ? "Remove" : "",
           ),
           !!save.duel || (!incoming && team().length === 1),
         ),
@@ -313,27 +313,30 @@ function battle(fighting, message = "") {
           ? `<div class="score">Team Rocket · ${dex[foe]}</div>`
           : `<div class="score">${b.mode === "replay" ? "Replay · " + config.gyms[b.replayIndex].leader : leader()}</div>`;
   const action = wild
-    ? button(
-        "throw",
-        img("items/poke-ball") + " Throw Poké Ball ×" + save.balls,
-      )
+    ? !save.balls
+      ? button("refill", "Out of Poké Balls! Read at the Centre for +2")
+      : button(
+          "throw",
+          img("items/poke-ball") + " Throw Poké Ball ×" + save.balls,
+        )
     : "";
   const hint =
-    wild && b.hp <= 30
+    wild && save.balls > 0 && b.hp <= 30
       ? "It's weak! Throw now!"
       : fighting
         ? "Which word did you hear?"
         : "What will " + dex[mine] + " do?";
-  show(`${objective}<section class="arena ${wild && b.hp <= 30 ? "weak" : ""}"><div id="impact" role="status"></div><span class="ball">${wild ? img("items/poke-ball") : ""}</span>${panel(foe, b.hp, "enemy")}${fighter("front/" + foe, "far")}${fighter("back/" + mine, "near")}${panel(mine, save.party[b.active], "ally")}</section>
+  show(`${objective}<section class="arena ${wild && save.balls > 0 && b.hp <= 30 ? "weak" : ""}"><div id="impact" role="status"></div><span class="ball">${wild ? img("items/poke-ball") : ""}</span>${panel(foe, b.hp, "enemy")}${fighter("front/" + foe, "far")}${fighter("back/" + mine, "near")}${panel(mine, save.party[b.active], "ally")}</section>
  <div class="console"><div class="dialog"><div id="message" role="status">${message || (rocket && fighting ? "Find the missing letter" : hint)}</div>
  ${fighting ? (rocket ? '<div class="mask">' + escapeText(b.prompt.mask) + "</div>" : "") + button("hear", "▶ Hear again") : ""}</div>
  <div class="moves ${fighting ? "words" : ""}">${fighting ? b.prompt.choices.map((w, i) => button("answer" + i, escapeText(w))).join("") : commands}</div></div><div class="actions">${action}${fighting ? button("menu", "‹ Back to battle menu") : ""}</div>`);
+  on("refill", centre);
   on("throw", () => {
     if (!save.balls) return;
     stopVoice();
     app.querySelectorAll("button").forEach((el) => (el.disabled = true));
     const caught = Math.random() < catchChance(b.hp);
-    save.balls = Math.max(1, save.balls - 1);
+    save.balls--;
     app.querySelector(".arena").classList.add("throwing");
     $("message").textContent = "Go, Poké Ball!";
     if (caught) return finish(true, foe, true);
@@ -469,8 +472,10 @@ function finish(won, id, caught = false, pause = 680) {
   const b = save.duel;
   let title = dex[id] + " fainted!",
     path = "front/" + id;
-  const bonus = won ? { trainer: 3, gym: 10, rocket: 5 }[b.mode] || 0 : 0;
-  save.balls = Math.min(999, save.balls + bonus);
+  const bonus = earnBalls(
+    save,
+    won ? { trainer: 3, gym: 10, rocket: 5 }[b.mode] || 0 : 0,
+  );
   const retry = b.mode === "wild" && won && !caught;
   const replay = b.mode === "replay";
   if (!replay && b.mode !== "gym" && (!caught || b.last))
@@ -510,7 +515,7 @@ function finish(won, id, caught = false, pause = 680) {
     title = (won ? "You win! " : "Trainer wins! ") + b.you + " – " + b.them;
   const reward = () =>
     show(
-      `<section class="reward">${img(path)}<h1>${title}</h1><p>${replay ? "Practice complete!" : won ? "You earned a potion." + (bonus ? " +" + bonus + " Poké Balls" : "") : "Visit the Centre to heal. Your charge is safe."}</p>${retry ? button("retry", "Try " + dex[id] + " again") : ""}${announcement}${button("home2", "Back to camp")}</section>`,
+      `<section class="reward">${img(path)}<h1>${title}</h1><p>${replay ? "Practice complete!" : won ? "You earned a potion." + (bonus ? " +" + bonus + (bonus === 1 ? " Poké Ball" : " Poké Balls") : "") : "Visit the Centre to heal. Your charge is safe."}</p>${retry ? button("retry", "Try " + dex[id] + " again") : ""}${announcement}${button("home2", "Back to camp")}</section>`,
     ) ||
     on("home2", home) ||
     on("retry", () => select("wild", [id], [b.active]));
@@ -615,7 +620,7 @@ function dashboard() {
 function read(queue, atCentre = false) {
   if (!queue.length && atCentre) {
     wildTarget(save, true);
-    save.balls = Math.min(999, save.balls + 2);
+    earnBalls(save, 2);
     credit(save, today(), config);
     persist(save);
     return home();
