@@ -1,5 +1,5 @@
 # Word Trainer
-A family reading game with 40 recorded sight words and 194 supplied sprites. The included voice and artwork are served as static files. Pokémon artwork belongs to its respective rights holders. This fan project is unaffiliated with the rights holders.
+A family reading game with 40 recorded sight words and locally stored sprites. The included voice and artwork are served as static files. Pokémon artwork belongs to its respective rights holders. This fan project is unaffiliated with the rights holders.
 
 ## GitHub Pages
 Publish from the main branch at the repository root. No build step is needed. Use the same browser and site address for persistent progress. Export a save from the old address and import it in Parents on the new site.
@@ -29,3 +29,7 @@ Earlier lesson saves keep scores and completed-day credit. Old in-progress lesso
 My Team shows the original six first. Tap Remove to bench an active partner while keeping at least one. Tap an earned partner or a catch to add it, then choose a replacement if full. New gym partners take an open slot or replace the last active non-story catch. Evolutions keep benched partners on the bench.
 
 Parents → Practice words sets a single school level for battles, the Centre, parent checks and the progress report. Automatic restores the usual pools. Version 1 exports from the lesson and fixed-party versions import automatically. Keep an earlier export if you plan to downgrade.
+
+### Back sprites
+
+All 151 Kanto back sprites are imported unchanged from [PokéAPI’s FireRed/LeafGreen sprite directory](https://github.com/PokeAPI/sprites/tree/master/sprites/pokemon/versions/generation-iii/firered-leafgreen/back). They are 64 × 64 PNGs. Each bottom opaque pixel boundary is measured from its alpha channel and recorded in config/feet.json so it meets the existing battle platform. config/images.json lists all 151 for offline caching. The existing flipped-front fallback remains available if metadata is absent.

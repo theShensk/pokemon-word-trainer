@@ -41,7 +41,7 @@ test("wild encounter, replay, parent heal, capture, centre", async (t) => {
   const click = (id) => ids[id].onclick();
   const answer = (correct) => {
     const prompt = load().duel.prompt;
-    assert(spoken.endsWith("/" + prompt.word + ".wav?v=16"));
+    assert(spoken.endsWith("/" + prompt.word + ".wav?v=17"));
     click(
       "answer" +
         prompt.choices.findIndex(
@@ -156,6 +156,8 @@ test("wild encounter, replay, parent heal, capture, centre", async (t) => {
   click("pick1");
   click("begin");
   assert.equal(load().duel.opponents[0], target);
+  assert(app.rendered.includes('src="assets/back/16.png"'));
+  assert(!app.rendered.includes("scaleX(-1)"));
   click("run");
   assert.notEqual(load().wild, target);
   for (const mode of ["gym", "replay"]) {
@@ -191,7 +193,7 @@ test("wild encounter, replay, parent heal, capture, centre", async (t) => {
   assert(ids.read8 && !ids.read10);
   click("back");
   click("trainer");
-  assert(app.rendered.includes("v16"));
+  assert(app.rendered.includes("v17"));
   click("pick2");
   click("pick0");
   click("pick1");

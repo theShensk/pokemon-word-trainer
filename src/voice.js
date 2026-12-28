@@ -8,7 +8,7 @@ export function stopVoice() {
 export function playWord(word, onError) {
   stopVoice();
   const current = generation;
-  player.src = "./assets/voice/" + encodeURIComponent(word) + ".wav?v=16";
+  player.src = "./assets/voice/" + encodeURIComponent(word) + ".wav?v=17";
   player.play().catch(() => {
     if (generation === current) onError();
   });
